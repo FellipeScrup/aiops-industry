@@ -1,8 +1,7 @@
-"""RAG generator: multi-backend LLM support (Ollama + Gemini) for smart factory log analysis."""
+"""RAG generator: geração local via Ollama para análise de logs da fábrica inteligente."""
 
 import logging
 import os
-import time
 
 import requests
 from dotenv import load_dotenv
@@ -13,8 +12,6 @@ logger = logging.getLogger(__name__)
 
 OLLAMA_BASE: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 DEFAULT_MODEL: str = os.getenv("LLM_MODEL", "qwen2.5:7b")
-GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
 
 # Regra de recusa do prompt. "estrito" é o padrão do projeto (e o usado nos resultados já
 # avaliados). "brando" só recusa quando NENHUM episódio trata do assunto — foi criado porque
@@ -184,71 +181,10 @@ def _generate_ollama(prompt: str, model: str) -> tuple[str, dict]:
     return body["response"], usage
 
 
-_GEMINI_RETRY_DELAYS = (5, 15, 45)  # backoff em segundos para 429
-
-
-def _generate_gemini(prompt: str) -> tuple[str, dict]:
-    if not GEMINI_API_KEY:
-        raise ValueError(
-            "GEMINI_API_KEY não definida no .env. "
-            "Adicione sua chave para usar o Gemini."
-        )
-
-    try:
-        from google import genai  # noqa: PLC0415
-    except ImportError as exc:
-        raise ImportError(
-            "Pacote google-genai não instalado. "
-            "Execute: pip install google-genai"
-        ) from exc
-
-    client = genai.Client(api_key=GEMINI_API_KEY)
-
-    delays = iter(_GEMINI_RETRY_DELAYS)
-    attempt = 0
-    while True:
-        attempt += 1
-        try:
-            response = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
-            meta = getattr(response, "usage_metadata", None)
-            prompt_tokens     = getattr(meta, "prompt_token_count",     0) if meta else 0
-            completion_tokens = getattr(meta, "candidates_token_count", 0) if meta else 0
-            usage = {
-                "prompt_tokens":     prompt_tokens,
-                "completion_tokens": completion_tokens,
-                "total_tokens":      getattr(meta, "total_token_count", prompt_tokens + completion_tokens) if meta else prompt_tokens + completion_tokens,
-            }
-            return response.text, usage
-        except Exception as exc:
-            error_msg = str(exc)
-            if "API_KEY_INVALID" in error_msg or "API key not valid" in error_msg:
-                raise ValueError("GEMINI_API_KEY inválida. Verifique sua chave no .env.") from exc
-            is_rate_limit = (
-                "429" in error_msg
-                or "quota" in error_msg.lower()
-                or "RESOURCE_EXHAUSTED" in error_msg
-            )
-            if is_rate_limit:
-                delay = next(delays, None)
-                if delay is None:
-                    raise RuntimeError(
-                        "Rate limit do Gemini após 3 tentativas. "
-                        "Aguarde alguns minutos e tente novamente."
-                    ) from exc
-                logger.warning(
-                    "Rate limit Gemini (tentativa %d). Aguardando %ds...", attempt, delay
-                )
-                time.sleep(delay)
-                continue
-            raise RuntimeError(f"Erro na API do Gemini: {error_msg}") from exc
-
-
 def generate_baseline(query: str, model: str = DEFAULT_MODEL) -> tuple[str, dict]:
     """LLM puro, sem episódios recuperados (condição "sem RAG" da avaliação)."""
     prompt = _BASELINE_PROMPT.format(query=query)
     logger.info("Gerando resposta SEM RAG com %s...", model)
-    if "gemini" in model.lower():
-        return _generate_gemini(prompt)
     return _generate_ollama(prompt, model)
 
 
@@ -257,12 +193,12 @@ def generate(
     context: list[dict],
     model: str = DEFAULT_MODEL,
 ) -> tuple[str, dict]:
-    """Assemble prompt and call the selected LLM backend.
+    """Monta o prompt com os episódios e chama o modelo local no Ollama.
 
     Args:
         query: Original technician question.
         context: Retrieved log event dicts from retriever.retrieve().
-        model: Model identifier — Ollama model name or "gemini".
+        model: nome do modelo no Ollama.
 
     Returns:
         Tuple (answer, token_usage) where token_usage has keys:
@@ -273,10 +209,7 @@ def generate(
 
     logger.info("Gerando resposta com %s...", model)
 
-    if "gemini" in model.lower():
-        answer, usage = _generate_gemini(prompt)
-    else:
-        answer, usage = _generate_ollama(prompt, model)
+    answer, usage = _generate_ollama(prompt, model)
 
     logger.info(
         "Resposta gerada (%d chars) | tokens: prompt=%d completion=%d total=%d",

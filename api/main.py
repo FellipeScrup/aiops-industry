@@ -40,9 +40,9 @@ class QueryRequest(BaseModel):
     question: str = Field(..., min_length=1)
     top_k: int = Field(default=5, ge=1, le=20)
     model: str = Field(default="qwen2.5:7b")
-    # "filtrada" = RAG com filtragem (proposta do TCC); "vetorial" = RAG vetorial puro;
-    # "sem_rag" = LLM sem episódios (grupo de controle).
-    mode: Literal["sem_rag", "vetorial", "filtrada"] = Field(default="filtrada")
+    # "rag_filtros" = RAG com filtros de estação e horário (proposta do TCC); "rag" = busca densa;
+    # "sem_rag" = LLM sem episódios (linha de base). "vetorial"/"filtrada" são apelidos antigos.
+    mode: Literal["sem_rag", "rag", "rag_filtros", "vetorial", "filtrada"] = Field(default="rag_filtros")
 
 
 class QueryResponse(BaseModel):
@@ -53,7 +53,7 @@ class QueryResponse(BaseModel):
     processing_time_s: float
     model_used: str
     token_usage: dict
-    mode: str = "filtrada"
+    mode: str = "rag_filtros"
     # Estações e janela temporal que o parser da pergunta detectou (base do filtro escalar).
     parsed: dict = Field(default_factory=dict)
 
@@ -69,7 +69,7 @@ def query_endpoint(body: QueryRequest) -> QueryResponse:
     t0 = time.perf_counter()
 
     try:
-        # mode="filtrada" (padrão): quando a pergunta cita estação (ex.: "SM_1"), filtra
+        # mode="rag_filtros" (padrão): quando a pergunta cita estação (ex.: "SM_1"), filtra
         # no Milvus por station antes da busca vetorial. Quando não cita,
         # cai automaticamente para busca vetorial pura.
         result = rag_query(
@@ -112,7 +112,7 @@ def metadata() -> dict:
         "model": os.getenv("LLM_MODEL", "qwen2.5:7b"),
         # Geradores avaliados no TCC (todos locais, via Ollama) + llama3.2:3b (alternativa leve, não avaliada).
         "available_models": ["qwen2.5:7b", "qwen3.5:9b", "gemma4:e4b", "llama3.2:3b"],
-        "available_modes": ["filtrada", "vetorial", "sem_rag"],
+        "available_modes": ["sem_rag", "rag", "rag_filtros"],
         "embed_model": EMBED_MODEL_NAME,
         "vector_db": "milvus",
         "collection": COLLECTION_NAME,

@@ -37,11 +37,10 @@ três camadas de qualidade progressiva de dados, alimentadas pelo dataset
 1. Técnico insere a descrição do comportamento da estação na interface Gradio ou via `POST /query`
 2. FastAPI repassa para o pipeline RAG
 3. Retriever embeda a query com prefixo `search_query:` e busca os top-k episódios mais similares no Milvus (+ deduplicação 10 Hz)
-4. Generator monta o prompt com o contexto dos episódios (duração, sensores, anomalia, contexto BPM) e envia ao LLM (Ollama local ou Gemini API)
+4. Generator monta o prompt com o contexto dos episódios (duração, sensores, anomalia, contexto BPM) e envia ao LLM local (Ollama)
 5. O LLM atua como engenheiro de manutenção: diagnostica o comportamento, aponta causa provável e recomenda ação corretiva
 
 ## Infraestrutura
 
 - Tudo containerizado via `docker compose up` (MinIO, PostgreSQL, Adminer, etcd, Milvus, Ollama)
-- LLMs locais via Ollama (Llama 3.2:3b, Qwen 2.5)
-- LLM remoto opcional via Gemini API (`model=gemini`)
+- LLMs locais via Ollama (Qwen 2.5 7B, Qwen 3.5 9B, Gemma 4 e4b); nenhum dado sai da máquina

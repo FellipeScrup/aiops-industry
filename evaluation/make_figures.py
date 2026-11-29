@@ -6,7 +6,7 @@ Saída: evaluation/results/figuras_tcc/*.png (300 dpi). Convenções:
   - n impresso nos rótulos; legendas fora da área de plotagem.
 
 Figuras:
-  fig1_ragas_por_gerador   RAGAS (4 métricas) x gerador x sistema (baseline / vetorial / filtrado)
+  fig1_ragas_por_gerador   RAGAS (4 métricas) x gerador x sistema (sem RAG / RAG / RAG com filtros)
   fig2_recuperacao         Hit@5, MRR, Recall@5 (4 configurações) e Recall@5 por camada
   fig3_recusa              comportamento de recusa x evidência no contexto (estrito; estrito vs brando)
   fig4_validacao_juiz      sensibilidade do juiz a corrupções (só se perturb_scores.jsonl tiver dados)
@@ -38,8 +38,8 @@ DPI = 300
 BOOT_N, BOOT_SEED = 10_000, 42
 
 C_BASE, C_VEC, C_FIL, C_BM25 = "#8C8C8C", "#0072B2", "#D55E00", "#009E73"  # paleta Okabe-Ito (daltônicos)
-SYSTEMS = [("baseline", "LLM sem RAG", C_BASE), ("rag_vetorial", "RAG vetorial", C_VEC),
-           ("rag_filtrado", "RAG com filtragem", C_FIL)]
+SYSTEMS = [("baseline", "Sem RAG", C_BASE), ("rag_vetorial", "RAG", C_VEC),
+           ("rag_filtrado", "RAG com filtros", C_FIL)]
 GENERATORS = [("Qwen 2.5 7B", RES), ("Qwen 3.5 9B", RES / "qwen3.5-9b"), ("Gemma 4 e4b", RES / "gemma4-e4b")]
 
 plt.rcParams.update({"font.size": 11, "axes.titlesize": 12, "axes.labelsize": 11, "axes.spines.top": False,
@@ -122,7 +122,7 @@ def fig1() -> None:
         ax.set_title(title)
         ax.set_ylabel("média (IC 95%)")
     fig.suptitle("Avaliação RAGAS por modelo gerador e sistema (24 perguntas; juiz phi4)", fontsize=13, y=0.995)
-    fig.text(0.5, 0.045, "n/a = a métrica exige contexto recuperado e não se aplica ao LLM sem RAG.", ha="center",
+    fig.text(0.5, 0.045, "n/a = a métrica exige contexto recuperado e não se aplica ao sem RAG.", ha="center",
              fontsize=9, color="#555")
     legend_below(fig, [mpatches.Patch(color=c, label=l) for _, l, c in SYSTEMS], 3, y=-0.005)
     fig.tight_layout(rect=(0, 0.07, 1, 0.97))
@@ -136,8 +136,8 @@ def fig2() -> None:
     if not ab:
         print("  (sem retrieval_ablation.json: rode 'make eval-retrieval'; fig2 ignorada)")
         return
-    cfgs = [("vetorial", "Vetorial", C_VEC), ("filtrado", "Filtrada (estação + janela)", C_FIL),
-            ("filtrado+BM25", "Filtrada + BM25 (RRF)", C_BM25)]
+    cfgs = [("vetorial", "RAG", C_VEC), ("filtrado", "RAG com filtros (estação + janela)", C_FIL),
+            ("filtrado+BM25", "RAG com filtros + BM25 (RRF)", C_BM25)]
     cfgs = [c for c in cfgs if c[0] in ab]
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 4.8), gridspec_kw={"width_ratios": [1, 1.15]})
     cols = [("hit_at_k", "Hit@5"), ("mrr", "MRR"), ("recall_at_k", "Recall@5")]
@@ -224,7 +224,7 @@ def fig3() -> None:
             rows.append((f"{name}\nbrando", _classify(soft, golden, ids)))
     if rows:
         _stack(axes[2], rows)
-        axes[2].set_title("(c) Estrito vs brando — RAG filtrada\n(mesmas perguntas da amostra)")
+        axes[2].set_title("(c) Estrito vs brando — RAG com filtros\n(mesmas perguntas da amostra)")
     else:
         axes[2].axis("off")
     legend_below(fig, [mpatches.Patch(color=c, label=l) for _, l, c in CATS], 3, y=-0.16)
@@ -265,7 +265,7 @@ def fig4() -> None:
         title += f"\nControle positivo (respostas de referência): faithfulness média {np.mean(refs):.2f} (n = {len(refs)})"
     ax.set_title(title)
     if min(len(v) for v in deltas.values() if len(v)) < 16:
-        ax.text(0.99, 0.02, "RESULTADO PARCIAL (medição ainda em andamento)", transform=ax.transAxes, ha="right",
+        ax.text(0.99, 0.02, "RESULTADO PRELIMINAR", transform=ax.transAxes, ha="right",
                 fontsize=9, color="#B00020", fontweight="bold")
     fig.text(0.5, -0.02, "Pontos = pares; losango = média com IC 95% bootstrap. Esperado: neutro ≈ 0; demais < 0.",
              ha="center", fontsize=9, color="#555")
@@ -299,7 +299,7 @@ def fig5() -> None:
     w, h = 1.78, 1.25
     top = [("Pergunta", "linguagem natural\n(técnico de manutenção)", "#D9EAD3", False),
            ("Embedding\nda consulta", "nomic-embed-text-v1.5\n768 dimensões", "#DCE9FB", False),
-           ("Extração\nde filtros", "estação e janela temporal\n(só na variante filtrada)", "#FFF2CC", True),
+           ("Extração\nde filtros", "estação e janela temporal\n(só no RAG com filtros)", "#FFF2CC", True),
            ("Busca\nno Milvus", "similaridade de cosseno\n(406 episódios)", "#DCE9FB", False),
            ("Reranking\nBM25 + RRF", "opcional (RAG_RERANK=bm25)\nlexical + vetorial", "#FFF2CC", True)]
     bottom = [("Deduplicação", "janela de 10 s\n(amostragem a 10 Hz)", "#FDE5CF", False),

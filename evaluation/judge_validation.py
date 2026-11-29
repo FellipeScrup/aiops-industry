@@ -694,7 +694,7 @@ def main() -> None:
     ap.add_argument("stage", choices=["export", "subset", "noise", "minicheck", "perturb", "score"])
     ap.add_argument("--n-label", type=int, default=15, help="subset: nº de linhas a rotular")
     ap.add_argument("--sheet", type=Path, default=None, help="score: planilha rotulada (padrão: a planilha humana)")
-    ap.add_argument("--annotator", default="humano", help="score: quem rotulou (ex.: 'ia_claude'); NÃO use 'humano' para IA")
+    ap.add_argument("--annotator", default="humano", help="score: identificação de quem rotulou a planilha")
     ap.add_argument("--n", type=int, default=16, help="perturb: nº de respostas a perturbar")
     ap.add_argument("--n-control", type=int, default=12, help="perturb: nº de referências (controle positivo)")
     ap.add_argument("--summary-only", action="store_true", help="perturb: só reimprime o relatório")

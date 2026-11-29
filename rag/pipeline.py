@@ -9,8 +9,10 @@ from rag.generator import DEFAULT_MODEL, generate, generate_baseline
 from rag.query_parser import parse_query
 from rag.retriever import retrieve, retrieve_hybrid
 
-# Modos de operação (nomes do TCC): LLM sem RAG, RAG vetorial e RAG com filtragem.
-MODES = ("sem_rag", "vetorial", "filtrada")
+# Condições do TCC: sem RAG, RAG (busca densa) e RAG com filtros (estação + horário).
+MODES = ("sem_rag", "rag", "rag_filtros")
+# Nomes usados em versões anteriores da API.
+_MODE_ALIASES = {"vetorial": "rag", "filtrada": "rag_filtros"}
 
 load_dotenv()
 
@@ -33,18 +35,19 @@ def query(
     Args:
         user_input: Natural language question.
         top_k: Number of similar telemetry windows to retrieve.
-        model: LLM model identifier (Ollama name or "gemini").
+        model: nome do modelo no Ollama.
         use_hybrid: If True, use retrieve_hybrid (filtro escalar station/timestamp
             + multi-query para cross-station). Default False (vector search puro).
-        mode: "sem_rag" | "vetorial" | "filtrada". Quando informado, tem precedência sobre
-            use_hybrid ("filtrada" = use_hybrid=True). "sem_rag" não recupera episódios.
+        mode: "sem_rag" | "rag" | "rag_filtros". Quando informado, tem precedência sobre
+            use_hybrid ("rag_filtros" = use_hybrid=True). "sem_rag" não recupera episódios.
 
     Returns:
         Dict with keys: question, context, answer, retrieval_scores, model_used,
         token_usage, mode, parsed (estações/janela detectadas pelo parser da pergunta).
     """
     if mode is None:
-        mode = "filtrada" if use_hybrid else "vetorial"
+        mode = "rag_filtros" if use_hybrid else "rag"
+    mode = _MODE_ALIASES.get(mode, mode)
     if mode not in MODES:
         raise ValueError(f"Modo inválido: {mode!r}. Use: {', '.join(MODES)}.")
 
@@ -61,7 +64,7 @@ def query(
         context: list[dict] = []
         answer, token_usage = generate_baseline(user_input, model=model)
     else:
-        retriever_fn = retrieve_hybrid if mode == "filtrada" else retrieve
+        retriever_fn = retrieve_hybrid if mode == "rag_filtros" else retrieve
         context = retriever_fn(user_input, top_k=top_k)
         answer, token_usage = generate(user_input, context, model=model)
     return {

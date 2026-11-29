@@ -110,7 +110,7 @@ api: ## Sobe a FastAPI em localhost:8001
 	PYTHONPATH=. python -m uvicorn api.main:app --host 0.0.0.0 --port 8001 --reload
 
 ui: ## Sobe a interface Gradio em localhost:7860
-	PYTHONPATH=. python interface/app.py
+	GRADIO_ANALYTICS_ENABLED=False PYTHONPATH=. python interface/app.py
 
 serve: ## Sobe API + UI juntos (2 processos em background)
 	make api & make ui

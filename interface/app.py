@@ -1,7 +1,7 @@
 """Interface Gradio do RAG de diagnóstico industrial (TCC Facens 2026).
 
 Cliente fino da API (`make api`, porta 8001). Permite demonstrar ao vivo as três condições
-avaliadas no TCC (LLM sem RAG, RAG vetorial e RAG com filtragem) e mostra o que o parser
+avaliadas no TCC (sem RAG, RAG e RAG com filtros) e mostra o que o parser
 da pergunta detectou (estação e janela de ±5 s), que é a base do filtro escalar no Milvus.
 """
 
@@ -50,21 +50,21 @@ _MODEL_CHOICES = [
 
 # (rótulo exibido, valor enviado à API)
 _MODE_CHOICES = [
-    ("RAG com filtragem", "filtrada"),
-    ("RAG vetorial", "vetorial"),
-    ("LLM sem RAG", "sem_rag"),
+    ("RAG com filtros", "rag_filtros"),
+    ("RAG", "rag"),
+    ("Sem RAG", "sem_rag"),
 ]
 _MODE_LABEL = {value: label for label, value in _MODE_CHOICES}
 
 # Perguntas do golden set do TCC (fac-01, cro-01, cau-01) + uma pergunta livre.
 _EXAMPLES = [
     ["A estação HBW_1 ficou not ready em 2023-04-11 10:09:48. Qual tarefa e sub-tarefa ela estava executando e quanto tempo durou?",
-     5, "gemma4:e4b", "filtrada"],
+     5, "gemma4:e4b", "rag_filtros"],
     ["Por volta de 2023-04-11 10:01, as estações VGR_1 e HBW_1 ficaram not ready quase ao mesmo tempo. O que cada uma estava fazendo e por quanto tempo?",
-     5, "gemma4:e4b", "filtrada"],
+     5, "gemma4:e4b", "rag_filtros"],
     ["A calibração do motor 4 da estação HBW_1 iniciada em 2023-04-11 10:29 foi mais longa em relação ao tempo típico?",
-     5, "gemma4:e4b", "filtrada"],
-    ["Por que a estação VGR_1 ficou parada?", 5, "qwen2.5:7b", "filtrada"],
+     5, "gemma4:e4b", "rag_filtros"],
+    ["Por que a estação VGR_1 ficou parada?", 5, "qwen2.5:7b", "rag_filtros"],
 ]
 
 _CSS = """
@@ -94,8 +94,8 @@ def _parser_panel(mode: str, parsed: dict, n_hits: int) -> str:
         win = f"`{ts}` (janela: `{lo}` a `{hi}`)"
     else:
         win = "nenhum horário detectado"
-    if mode == "vetorial":
-        filtro = "**não aplicado** (modo vetorial: o filtro por estação e janela não é usado)"
+    if mode == "rag":
+        filtro = "**não aplicado** (modo RAG: o filtro por estação e janela não é usado)"
     elif stations:
         filtro = "**aplicado** no Milvus (estação" + (" + janela temporal)" if ts else ")")
     else:
@@ -192,7 +192,7 @@ with gr.Blocks(title="AIOps Industry: diagnóstico de paradas com RAG") as demo:
                 lines=3,
             )
             mode_radio = gr.Radio(
-                choices=_MODE_CHOICES, value="filtrada", label="Modo de resposta",
+                choices=_MODE_CHOICES, value="rag_filtros", label="Modo de resposta",
             )
             with gr.Row():
                 model_dropdown = gr.Dropdown(choices=_MODEL_CHOICES, value="qwen2.5:7b", label="Modelo LLM (local)")

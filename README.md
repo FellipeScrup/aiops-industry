@@ -5,13 +5,17 @@
 **Autores:** Fellipe Scruph e João Victor de Oliveira  
 **Orientador:** Prof. Me. Adson Nogueira Alves
 
-Plataforma de **Retrieval-Augmented Generation (RAG)** para análise de logs de uma fábrica inteligente. O sistema transforma eventos NDJSON (10 Hz) em **episódios**, indexa-os em banco vetorial e responde perguntas em linguagem natural, comparando três condições:
+Assistente local de análise de logs industriais baseado em **Retrieval-Augmented Generation (RAG)**. O sistema transforma eventos NDJSON (10 Hz) em **episódios**, indexa-os em banco vetorial e responde perguntas em linguagem natural. Tudo roda localmente: nenhum dado é enviado a serviços externos.
 
-| Modo | O que faz |
-|---|---|
-| `filtrada` (proposta) | Busca vetorial + filtro por estação e janela temporal (±5 s) |
-| `vetorial` | Busca vetorial pura (baseline de recuperação) |
-| `sem_rag` | LLM sem episódios (controle) |
+O trabalho compara três condições, com os mesmos nomes usados no texto do TCC:
+
+| Condição (TCC) | `mode` na API | O que faz |
+|---|---|---|
+| **Sem RAG** | `sem_rag` | Linha de base: o modelo recebe só a pergunta, sem episódios |
+| **RAG** | `rag` | Busca densa (similaridade vetorial) + deduplicação |
+| **RAG com filtros** (proposta) | `rag_filtros` | Mesma busca, restrita pela estação e pelo horário (±5 s) reconhecidos na pergunta |
+
+Nos arquivos de resultado da avaliação (`evaluation/results/`), as mesmas condições aparecem como `baseline`, `rag_vetorial` e `rag_filtrado`.
 
 ---
 
@@ -95,7 +99,7 @@ make api                             # http://localhost:8001
 make ui                              # http://localhost:7860
 ```
 
-Na UI: escolha modelo, modo (`RAG com filtragem` / `vetorial` / `sem RAG`) e use os exemplos do golden set.
+Na UI: escolha o modelo, o modo (`RAG com filtros` / `RAG` / `Sem RAG`) e use os exemplos do golden set.
 
 ### URLs
 
@@ -125,7 +129,7 @@ make rag-query QUERY="A calibração do motor 4 da HBW_1 às 10:29 foi atípica?
 
 ```bash
 curl -s http://localhost:8001/query -H 'Content-Type: application/json' \
-  -d '{"question":"Por que a VGR_1 ficou not ready?","top_k":5,"model":"qwen2.5:7b","mode":"filtrada"}'
+  -d '{"question":"Por que a VGR_1 ficou not ready?","top_k":5,"model":"qwen2.5:7b","mode":"rag_filtros"}'
 ```
 
 ---
@@ -143,7 +147,7 @@ Golden set objetivo de **24 perguntas** (8 factual, 8 multiestação, 8 causal).
 Figuras do TCC em `evaluation/results/figuras_tcc/`:
 
 - `fig1_ragas_por_gerador.png` — qualidade da resposta por modelo/sistema  
-- `fig2_recuperacao.png` — Hit/MRR/Recall (vetorial × filtrada × híbrida)  
+- `fig2_recuperacao.png` — Hit/MRR/Recall (RAG × RAG com filtros × RAG com filtros + BM25, exploratório)  
 - `fig3_recusa.png` — respostas vs recusas indevidas  
 - `fig4_validacao_juiz.png` — sensibilidade do juiz  
 
@@ -162,7 +166,7 @@ Scripts auxiliares: `evaluation/judge_validation.py`, `evaluation/make_figures.p
 
 ```
 aiops-industry/
-├── api/main.py                 # FastAPI: /query, /health (modes filtrada|vetorial|sem_rag)
+├── api/main.py                 # FastAPI: /query, /health (mode: sem_rag | rag | rag_filtros)
 ├── interface/app.py            # Gradio: modelos, modos, episódios, parser
 ├── rag/
 │   ├── pipeline.py             # orquestra retrieve → generate
@@ -183,4 +187,8 @@ aiops-industry/
 - No **Windows com GPU AMD**, use Ollama nativo (Vulkan). O serviço `ollama` no Compose fica no profile `ollama-docker` e **não** sobe com `make up`.
 - `OLLAMA_MODELS` deve apontar para `%USERPROFILE%\.ollama\models` (não para a pasta do usuário).
 - Material de monografia/apresentação **não** é versionado neste repositório.
+
+## Licença
+
+[MIT](LICENSE).
 
